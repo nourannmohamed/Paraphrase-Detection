@@ -1,0 +1,9 @@
+{
+  "pad_token": "PAD",
+  "unk_token": "UNK",
+  "pad_id": 0,
+  "unk_id": 1,
+  "max_sequence_length": 31,
+  "tokenizer": "regex: words and punctuation",
+  "vocabulary_source": "training split only"
+}

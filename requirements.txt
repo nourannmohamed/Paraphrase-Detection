@@ -1,2 +1,4 @@
 # Project dependencies
 datasets
+pandas
+torch
