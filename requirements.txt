@@ -2,3 +2,5 @@
 datasets
 pandas
 torch
+torch
+matplotlib
