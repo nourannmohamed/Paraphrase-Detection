@@ -1,0 +1,20 @@
+{
+  "experiment": "baseline",
+  "source": "Original baseline experiment supplied by the project",
+  "hyperparameters": {
+    "embedding_dimension": 128,
+    "hidden_dimension": 128,
+    "lstm_layers": 1,
+    "dropout": 0.2,
+    "batch_size": 128,
+    "learning_rate": 0.001,
+    "weight_decay": 0.0,
+    "loss": "CrossEntropyLoss",
+    "early_stopping": false,
+    "scheduler": false,
+    "random_seed": 42
+  },
+  "best_epoch": 4,
+  "training_time_seconds": 285.9,
+  "inference_time_seconds": 6.88
+}
