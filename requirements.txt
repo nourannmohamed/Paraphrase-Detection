@@ -1,2 +1,4 @@
 # Project dependencies
 datasets
+torch
+matplotlib
