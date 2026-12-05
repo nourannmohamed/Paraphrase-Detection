@@ -1,0 +1,52 @@
+{
+  "experiment": "improved",
+  "hyperparameters": {
+    "embedding_dimension": 96,
+    "hidden_dimension": 96,
+    "lstm_layers": 1,
+    "dropout": 0.35,
+    "batch_size": 128,
+    "learning_rate": 0.0007,
+    "weight_decay": 0.0001,
+    "lr_patience": 1,
+    "lr_factor": 0.5,
+    "early_stopping_patience": 2,
+    "min_delta": 0.0005,
+    "epochs_requested": 10,
+    "random_seed": 42
+  },
+  "best_epoch": 2,
+  "best_validation_loss": 0.5895813606308495,
+  "history": {
+    "train_loss": [
+      0.6338847630975573,
+      0.5413207712766549,
+      0.45667722312683595,
+      0.3786395714455418
+    ],
+    "train_accuracy": [
+      0.6446128594297756,
+      0.7279580133336035,
+      0.789094003931184,
+      0.8346065776408843
+    ],
+    "validation_loss": [
+      0.615728594763505,
+      0.5895813606308495,
+      0.6286175567297927,
+      0.6803705690650902
+    ],
+    "validation_accuracy": [
+      0.669877408056042,
+      0.698148611458594,
+      0.709156867650738,
+      0.7041531148361271
+    ],
+    "learning_rate": [
+      0.0007,
+      0.0007,
+      0.0007,
+      0.00035
+    ]
+  }
+}
