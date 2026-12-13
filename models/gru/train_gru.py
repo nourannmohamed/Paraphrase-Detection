@@ -22,7 +22,9 @@ RESULTS_PATH = Path(__file__).resolve().parent / "gru_results.csv"
 BATCH_SIZE = 64
 EPOCHS = 10
 LEARNING_RATE = 1e-3
+PATIENCE = 2         # early stopping: stop after 2 epochs without validation improvement
 DEVICE = "cuda" if torch.cuda.is_available() else "cpu"
+SEED = 42  # fixed seed so runs can be repeated and compared
 
 
 def load_split(split):
@@ -56,6 +58,9 @@ def evaluate(model, loader, loss_fn):
 
 
 def main():
+    torch.manual_seed(SEED)
+    print(f"Using device: {DEVICE}")
+
     with (TOKENIZED_DIR / "vocabulary.json").open(encoding="utf-8") as file:
         vocabulary = json.load(file)
 
@@ -94,6 +99,10 @@ def main():
         if val_accuracy > best_val_accuracy:
             best_val_accuracy, best_epoch = val_accuracy, epoch
             torch.save(model.state_dict(), MODEL_PATH)
+        elif epoch - best_epoch >= PATIENCE:
+            # Early stopping: validation accuracy has not improved for PATIENCE epochs.
+            print(f"Early stopping: no improvement since epoch {best_epoch}")
+            break
 
     model.load_state_dict(torch.load(MODEL_PATH, map_location=DEVICE))
     test_loss, test_accuracy, test_f1 = evaluate(model, test_loader, loss_fn)
