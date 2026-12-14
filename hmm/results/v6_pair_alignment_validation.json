@@ -1,0 +1,231 @@
+{
+  "experiment": "Richer pair-alignment categorical HMM",
+  "datasets": {
+    "main_train": "google-research-datasets/paws/labeled_final/train",
+    "auxiliary_train": null,
+    "validation": "google-research-datasets/paws/labeled_final/validation"
+  },
+  "test_split_loaded_or_used": false,
+  "label_meanings": {
+    "0": "Not Paraphrase",
+    "1": "Paraphrase"
+  },
+  "training_rows": 49401,
+  "training_label_counts": {
+    "0": 27572,
+    "1": 21829
+  },
+  "wikiswap_fraction": 0.0,
+  "wikiswap_rows": 0,
+  "wikiswap_label_counts": {
+    "0": 0,
+    "1": 0
+  },
+  "validation_rows": 8000,
+  "encoder": {
+    "sequence_mode": "pair_alignment",
+    "vocabulary_fit_on": "training pairs only",
+    "vocabulary_summary": {
+      "distinct_training_events": 5768,
+      "retained_events": 1024,
+      "unknown_event_id": 0,
+      "alphabet_size": 1025,
+      "min_frequency": 2,
+      "max_symbols": 1024
+    },
+    "max_symbols": 1024,
+    "token_events": [
+      "lexical match type",
+      "word order and position displacement",
+      "POS and dependency-label preservation",
+      "dependency-path and aligned-head consistency",
+      "previous/next aligned context consistency",
+      "subject/object role and semantic-change observations"
+    ],
+    "pair_summary_events": [
+      "word unigram overlap F1",
+      "word bigram overlap F1",
+      "lemma bigram overlap F1",
+      "alignment coverage",
+      "position deviation",
+      "word-order inversion rate"
+    ]
+  },
+  "hmm_config": {
+    "n_states": 5,
+    "n_iter": 100,
+    "seed": 42,
+    "discriminative_epochs": 3,
+    "class_balanced_loss": false
+  },
+  "baseline_v3": {
+    "threshold_selection": {
+      "threshold": -0.06006996292327216,
+      "objective": "macro_f1",
+      "validation_score": 0.6747384850721811,
+      "positive_predictions": 3340,
+      "validation_examples": 8000
+    },
+    "validation_metrics": {
+      "accuracy": 0.681125,
+      "precision": 0.6479041916167665,
+      "recall": 0.6114721672788923,
+      "f1": 0.6291612152929205,
+      "macro_f1": 0.6747384850721811,
+      "weighted_f1": 0.6799912654142408,
+      "balanced_accuracy": 0.6739270722070319,
+      "roc_auc": 0.7415656419875523,
+      "confusion_matrix": [
+        [
+          3285,
+          1176
+        ],
+        [
+          1375,
+          2164
+        ]
+      ],
+      "classification_report": {
+        "0": {
+          "precision": 0.7049356223175965,
+          "recall": 0.7363819771351715,
+          "f1-score": 0.7203157548514417,
+          "support": 4461.0
+        },
+        "1": {
+          "precision": 0.6479041916167665,
+          "recall": 0.6114721672788923,
+          "f1-score": 0.6291612152929205,
+          "support": 3539.0
+        },
+        "accuracy": 0.681125,
+        "macro avg": {
+          "precision": 0.6764199069671815,
+          "recall": 0.6739270722070319,
+          "f1-score": 0.6747384850721811,
+          "support": 8000.0
+        },
+        "weighted avg": {
+          "precision": 0.679706343161317,
+          "recall": 0.681125,
+          "f1-score": 0.6799912654142408,
+          "support": 8000.0
+        }
+      },
+      "per_class_metrics": {
+        "Not Paraphrase (0)": {
+          "precision": 0.7049356223175965,
+          "recall": 0.7363819771351715,
+          "f1-score": 0.7203157548514417,
+          "support": 4461.0
+        },
+        "Paraphrase (1)": {
+          "precision": 0.6479041916167665,
+          "recall": 0.6114721672788923,
+          "f1-score": 0.6291612152929205,
+          "support": 3539.0
+        }
+      },
+      "inference_time_seconds": 3.7176789000004646,
+      "mean_inference_time_seconds": 0.0004647098625000581
+    }
+  },
+  "pair_alignment": {
+    "model": "models/v6_pair_alignment_hmm_candidate.pkl",
+    "threshold_selection": {
+      "threshold": 0.013637603907341145,
+      "objective": "macro_f1",
+      "validation_score": 0.7662906866506477,
+      "positive_predictions": 3580,
+      "validation_examples": 8000
+    },
+    "validation_metrics": {
+      "accuracy": 0.769125,
+      "precision": 0.7363128491620111,
+      "recall": 0.744843176038429,
+      "f1": 0.7405534485180503,
+      "macro_f1": 0.7662906866506477,
+      "weighted_f1": 0.7692569033454295,
+      "balanced_accuracy": 0.7666157148965962,
+      "roc_auc": 0.837753101682669,
+      "confusion_matrix": [
+        [
+          3517,
+          944
+        ],
+        [
+          903,
+          2636
+        ]
+      ],
+      "classification_report": {
+        "0": {
+          "precision": 0.7957013574660633,
+          "recall": 0.7883882537547635,
+          "f1-score": 0.7920279247832451,
+          "support": 4461.0
+        },
+        "1": {
+          "precision": 0.7363128491620111,
+          "recall": 0.744843176038429,
+          "f1-score": 0.7405534485180503,
+          "support": 3539.0
+        },
+        "accuracy": 0.769125,
+        "macro avg": {
+          "precision": 0.7660071033140372,
+          "recall": 0.7666157148965962,
+          "f1-score": 0.7662906866506477,
+          "support": 8000.0
+        },
+        "weighted avg": {
+          "precision": 0.7694293661050582,
+          "recall": 0.769125,
+          "f1-score": 0.7692569033454295,
+          "support": 8000.0
+        }
+      },
+      "per_class_metrics": {
+        "Not Paraphrase (0)": {
+          "precision": 0.7957013574660633,
+          "recall": 0.7883882537547635,
+          "f1-score": 0.7920279247832451,
+          "support": 4461.0
+        },
+        "Paraphrase (1)": {
+          "precision": 0.7363128491620111,
+          "recall": 0.744843176038429,
+          "f1-score": 0.7405534485180503,
+          "support": 3539.0
+        }
+      },
+      "inference_time_seconds": 2.613181299995631,
+      "mean_inference_time_seconds": 0.00032664766249945385
+    },
+    "training_history": [
+      {
+        "epoch": 1,
+        "mean_objective": 1.1990717168759315,
+        "training_accuracy": 0.7229003461468392,
+        "duration_seconds": 13.324319699997432
+      },
+      {
+        "epoch": 2,
+        "mean_objective": 0.5600337174502884,
+        "training_accuracy": 0.7728993340215785,
+        "duration_seconds": 12.460442899995542
+      },
+      {
+        "epoch": 3,
+        "mean_objective": 0.4999768762217512,
+        "training_accuracy": 0.7822513714297281,
+        "duration_seconds": 12.679030800005421
+      }
+    ],
+    "sequence_cache_validated": true,
+    "cache_note": "Validation sequences were freshly extracted with the pair-alignment encoder; the cache key includes sequence mode and event-vocabulary fingerprint."
+  },
+  "pair_alignment_improved_v3_macro_and_min_class_f1": true,
+  "reaches_80_accuracy_and_macro_f1": false,
+  "test_set_touched": false
+}
