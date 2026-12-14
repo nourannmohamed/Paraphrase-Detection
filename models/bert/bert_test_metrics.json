@@ -1,0 +1,36 @@
+{
+  "model": "bert-base-uncased",
+  "best_epoch": 4,
+  "best_validation_accuracy": 0.9279459594696022,
+  "test": {
+    "accuracy": 0.9164369832122276,
+    "precision": 0.867095115681234,
+    "recall": 0.9574226511495885,
+    "f1": 0.9100229326858222,
+    "confusion_matrix": [
+      [
+        3942,
+        517
+      ],
+      [
+        150,
+        3373
+      ]
+    ],
+    "loss": 0.47996729732271953
+  },
+  "test_examples": 7982,
+  "training_seconds": 3040.9,
+  "device": "Tesla T4",
+  "hyperparameters": {
+    "batch_size": 16,
+    "epochs_max": 4,
+    "learning_rate": 2e-05,
+    "weight_decay": 0.01,
+    "warmup_ratio": 0.1,
+    "max_grad_norm": 1.0,
+    "max_length": 128,
+    "patience": 1,
+    "seed": 42
+  }
+}
