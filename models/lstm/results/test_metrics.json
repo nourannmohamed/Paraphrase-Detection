@@ -1,18 +1,30 @@
 {
-  "accuracy": 0.6931846654973691,
-  "precision": 0.632396449704142,
-  "recall": 0.7280726653420381,
-  "f1": 0.676870299511809,
+  "accuracy": 0.5601353044349787,
+  "precision": 0.5011467889908257,
+  "recall": 0.7442520579051944,
+  "f1": 0.5989720159908622,
   "confusion_matrix": [
     [
-      2968,
-      1491
+      1849,
+      2610
     ],
     [
-      958,
-      2565
+      901,
+      2622
     ]
   ],
-  "inference_seconds": 6.878827200000001,
-  "test_examples": 7982
+  "training_seconds": 512.2867444,
+  "inference_seconds": 3.4096511000000005,
+  "inference_seconds_per_example": 0.0004271675144074167,
+  "test_examples": 7982,
+  "best_epoch": 1,
+  "best_validation_loss": 0.6791470680858362,
+  "hyperparameters": {
+    "embedding_dimension": 128,
+    "hidden_dimension": 64,
+    "recurrent_layers": 1,
+    "dropout": 0.35,
+    "pad_id": 0,
+    "bidirectional": true
+  }
 }

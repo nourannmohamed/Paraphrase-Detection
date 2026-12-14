@@ -1,174 +1,124 @@
-"""Train the Siamese LSTM using train and validation splits only."""
+"""Train and evaluate the LSTM paraphrase model on the tokenized PAWS splits.
 
-import argparse
+Needs glove.6B.300d.txt in models/lstm/assets/ (https://nlp.stanford.edu/projects/glove/).
+Run from the project root:  python models/lstm/train.py
+"""
+
 import json
-import random
-import time
+from pathlib import Path
 
+import pandas as pd
 import torch
-from torch import nn
+import torch.nn as nn
+from torch.utils.data import DataLoader, TensorDataset
 
-from . import config
-from .data_loader import create_dataloader, load_datasets
-from .model import SiameseLSTM
-
-
-def set_seed(seed):
-    random.seed(seed)
-    torch.manual_seed(seed)
-    if torch.cuda.is_available():
-        torch.cuda.manual_seed_all(seed)
+from embeddings import load_glove_matrix
+from model import LSTMParaphraseModel
 
 
-def run_epoch(model, loader, loss_function, optimizer, device, training):
-    model.train(training)
-    total_loss = 0.0
-    total_correct = 0
-    total_items = 0
-    for batch in loader:
-        sentence1 = batch["sentence1"].to(device)
-        sentence2 = batch["sentence2"].to(device)
-        length1 = batch["length1"].to(device)
-        length2 = batch["length2"].to(device)
-        labels = batch["label"].to(device)
+LSTM_DIR = Path(__file__).resolve().parent
+TOKENIZED_DIR = LSTM_DIR.parents[1] / "dataset" / "processed" / "tokenized"
+GLOVE_PATH = LSTM_DIR / "assets" / "glove.6B.300d.txt"
+MODEL_PATH = LSTM_DIR / "lstm_model.pt"
+RESULTS_PATH = LSTM_DIR / "lstm_results.csv"
 
-        with torch.set_grad_enabled(training):
-            logits = model(sentence1, length1, sentence2, length2)
-            loss = loss_function(logits, labels)
-            if training:
-                optimizer.zero_grad()
-                loss.backward()
-                optimizer.step()
+BATCH_SIZE = 64
+EPOCHS = 10
+LEARNING_RATE = 1e-3
+PATIENCE = 2              # early stopping: stop after 2 epochs without validation improvement
+FREEZE_EMBEDDINGS = True  # keep GloVe vectors fixed; set False to fine-tune them
+DEVICE = "cuda" if torch.cuda.is_available() else "cpu"
+SEED = 42
 
-        total_loss += loss.item() * labels.size(0)
-        total_correct += (logits.argmax(dim=1) == labels).sum().item()
-        total_items += labels.size(0)
-    return total_loss / total_items, total_correct / total_items
+
+def load_split(split):
+    """Read a tokenized CSV and return it as a TensorDataset."""
+    data = pd.read_csv(TOKENIZED_DIR / f"{split}.csv")
+    s1 = torch.tensor([list(map(int, ids.split())) for ids in data["sentence1_ids"]])
+    s2 = torch.tensor([list(map(int, ids.split())) for ids in data["sentence2_ids"]])
+    labels = torch.tensor(data["label"].values, dtype=torch.float)
+    return TensorDataset(s1, s2, labels)
+
+
+def evaluate(model, loader, loss_fn):
+    """Return loss, accuracy and F1 score on a data loader."""
+    model.eval()
+    total_loss, tp, fp, fn, correct, count = 0.0, 0, 0, 0, 0, 0
+    with torch.no_grad():
+        for s1, s2, labels in loader:
+            s1, s2, labels = s1.to(DEVICE), s2.to(DEVICE), labels.to(DEVICE)
+            logits = model(s1, s2)
+            total_loss += loss_fn(logits, labels).item() * len(labels)
+
+            predictions = (torch.sigmoid(logits) >= 0.5).float()
+            correct += (predictions == labels).sum().item()
+            tp += ((predictions == 1) & (labels == 1)).sum().item()
+            fp += ((predictions == 1) & (labels == 0)).sum().item()
+            fn += ((predictions == 0) & (labels == 1)).sum().item()
+            count += len(labels)
+
+    f1 = 2 * tp / (2 * tp + fp + fn) if tp > 0 else 0.0
+    return total_loss / count, correct / count, f1
 
 
 def main():
-    parser = argparse.ArgumentParser()
-    parser.add_argument("--epochs", type=int, default=config.EPOCHS)
-    parser.add_argument("--batch-size", type=int, default=config.BATCH_SIZE)
-    parser.add_argument("--device", default=None)
-    parser.add_argument("--experiment", default="improved")
-    args = parser.parse_args()
+    torch.manual_seed(SEED)
+    print(f"Using device: {DEVICE}")
 
-    set_seed(config.RANDOM_SEED)
-    config.BATCH_SIZE = args.batch_size
-    experiment_dir = config.experiment_directory(args.experiment)
-    checkpoint_dir = config.checkpoint_directory(args.experiment)
-    device = torch.device(args.device or ("cuda" if torch.cuda.is_available() else "cpu"))
-    datasets, metadata, vocabulary = load_datasets()
-    train_loader = create_dataloader(datasets["train"], shuffle=True)
-    validation_loader = create_dataloader(datasets["validation"], shuffle=False)
-    model = SiameseLSTM(
-        vocabulary_size=len(vocabulary),
-        embedding_dimension=config.EMBEDDING_DIMENSION,
-        hidden_dimension=config.HIDDEN_DIMENSION,
-        lstm_layers=config.LSTM_LAYERS,
-        dropout=config.DROPOUT,
-        pad_id=metadata["pad_id"],
-    ).to(device)
-    loss_function = nn.CrossEntropyLoss()
-    optimizer = torch.optim.Adam(
-        model.parameters(), lr=config.LEARNING_RATE, weight_decay=config.WEIGHT_DECAY
-    )
-    scheduler = torch.optim.lr_scheduler.ReduceLROnPlateau(
-        optimizer,
-        mode="min",
-        factor=config.LR_FACTOR,
-        patience=config.LR_PATIENCE,
-    )
-    checkpoint_dir.mkdir(parents=True, exist_ok=True)
+    with (TOKENIZED_DIR / "vocabulary.json").open(encoding="utf-8") as file:
+        vocabulary = json.load(file)
+    embedding_matrix = load_glove_matrix(vocabulary, GLOVE_PATH, pad_id=vocabulary["PAD"])
 
-    history = {
-        "train_loss": [],
-        "train_accuracy": [],
-        "validation_loss": [],
-        "validation_accuracy": [],
-        "learning_rate": [],
-    }
-    best_validation_loss = float("inf")
-    best_epoch = 0
-    epochs_without_improvement = 0
-    start_time = time.perf_counter()
-    for epoch in range(1, args.epochs + 1):
-        train_loss, train_accuracy = run_epoch(model, train_loader, loss_function, optimizer, device, True)
-        validation_loss, validation_accuracy = run_epoch(
-            model, validation_loader, loss_function, optimizer, device, False
-        )
-        scheduler.step(validation_loss)
-        history["train_loss"].append(train_loss)
-        history["train_accuracy"].append(train_accuracy)
-        history["validation_loss"].append(validation_loss)
-        history["validation_accuracy"].append(validation_accuracy)
-        history["learning_rate"].append(optimizer.param_groups[0]["lr"])
+    train_loader = DataLoader(load_split("train"), batch_size=BATCH_SIZE, shuffle=True)
+    val_loader = DataLoader(load_split("validation"), batch_size=BATCH_SIZE)
+    test_loader = DataLoader(load_split("test"), batch_size=BATCH_SIZE)
+
+    model = LSTMParaphraseModel(embedding_matrix, pad_id=vocabulary["PAD"],
+                                freeze_embeddings=FREEZE_EMBEDDINGS).to(DEVICE)
+    loss_fn = nn.BCEWithLogitsLoss()
+    optimizer = torch.optim.Adam(model.parameters(), lr=LEARNING_RATE)
+
+    results = []  # one row per epoch, plus a final test row
+    best_val_accuracy, best_epoch = 0.0, 0
+    for epoch in range(1, EPOCHS + 1):
+        model.train()
+        total_loss = 0.0
+        for s1, s2, labels in train_loader:
+            s1, s2, labels = s1.to(DEVICE), s2.to(DEVICE), labels.to(DEVICE)
+
+            optimizer.zero_grad()
+            loss = loss_fn(model(s1, s2), labels)
+            loss.backward()
+            nn.utils.clip_grad_norm_(model.parameters(), 1.0)  # keeps LSTM gradients stable
+            optimizer.step()
+            total_loss += loss.item() * len(labels)
+
+        train_loss = total_loss / len(train_loader.dataset)
+        val_loss, val_accuracy, val_f1 = evaluate(model, val_loader, loss_fn)
         print(
-            f"Epoch {epoch}/{args.epochs} | train loss={train_loss:.4f} "
-            f"train accuracy={train_accuracy:.4f} | validation loss={validation_loss:.4f} "
-            f"validation accuracy={validation_accuracy:.4f} lr={optimizer.param_groups[0]['lr']:.6f}"
+            f"Epoch {epoch}: train loss={train_loss:.4f}, val loss={val_loss:.4f}, "
+            f"val acc={val_accuracy:.4f}, val F1={val_f1:.4f}"
         )
-        if validation_loss < best_validation_loss - config.MIN_DELTA:
-            best_validation_loss = validation_loss
-            best_epoch = epoch
-            epochs_without_improvement = 0
-            torch.save(
-                {
-                    "model_state_dict": model.state_dict(),
-                    "vocabulary_size": len(vocabulary),
-                    "metadata": metadata,
-                    "config": {
-                        "embedding_dimension": config.EMBEDDING_DIMENSION,
-                        "hidden_dimension": config.HIDDEN_DIMENSION,
-                        "lstm_layers": config.LSTM_LAYERS,
-                        "dropout": config.DROPOUT,
-                        "pad_id": metadata["pad_id"],
-                        "max_sequence_length": metadata["max_sequence_length"],
-                    },
-                    "epoch": epoch,
-                    "validation_accuracy": validation_accuracy,
-                    "validation_loss": validation_loss,
-                    "experiment": args.experiment,
-                },
-                checkpoint_dir / "best_model.pt",
-            )
-        else:
-            epochs_without_improvement += 1
-            if epochs_without_improvement >= config.EARLY_STOPPING_PATIENCE:
-                print(f"Early stopping after epoch {epoch}; best epoch was {best_epoch}.")
-                break
+        results.append({"split": "validation", "epoch": epoch, "train_loss": train_loss,
+                        "loss": val_loss, "accuracy": val_accuracy, "f1": val_f1})
 
-    experiment_dir.mkdir(parents=True, exist_ok=True)
-    with (experiment_dir / "training_history.json").open("w", encoding="utf-8") as file:
-        json.dump(
-            {
-                "experiment": args.experiment,
-                "hyperparameters": {
-                    "embedding_dimension": config.EMBEDDING_DIMENSION,
-                    "hidden_dimension": config.HIDDEN_DIMENSION,
-                    "lstm_layers": config.LSTM_LAYERS,
-                    "dropout": config.DROPOUT,
-                    "batch_size": config.BATCH_SIZE,
-                    "learning_rate": config.LEARNING_RATE,
-                    "weight_decay": config.WEIGHT_DECAY,
-                    "lr_patience": config.LR_PATIENCE,
-                    "lr_factor": config.LR_FACTOR,
-                    "early_stopping_patience": config.EARLY_STOPPING_PATIENCE,
-                    "min_delta": config.MIN_DELTA,
-                    "epochs_requested": args.epochs,
-                    "random_seed": config.RANDOM_SEED,
-                },
-                "best_epoch": best_epoch,
-                "best_validation_loss": best_validation_loss,
-                "history": history,
-            },
-            file,
-            indent=2,
-        )
-    elapsed = time.perf_counter() - start_time
-    print(f"Best checkpoint saved to {checkpoint_dir / 'best_model.pt'}")
-    print(f"Training completed in {elapsed:.1f} seconds on {device}")
+        # Keep the model that does best on the validation set.
+        if val_accuracy > best_val_accuracy:
+            best_val_accuracy, best_epoch = val_accuracy, epoch
+            torch.save(model.state_dict(), MODEL_PATH)
+        elif epoch - best_epoch >= PATIENCE:
+            print(f"Early stopping: no improvement since epoch {best_epoch}")
+            break
+
+    model.load_state_dict(torch.load(MODEL_PATH, map_location=DEVICE))
+    test_loss, test_accuracy, test_f1 = evaluate(model, test_loader, loss_fn)
+    print(f"Test: loss={test_loss:.4f}, acc={test_accuracy:.4f}, F1={test_f1:.4f}")
+
+    # The test row uses the best model, so its epoch is the best validation epoch.
+    results.append({"split": "test", "epoch": best_epoch, "train_loss": None,
+                    "loss": test_loss, "accuracy": test_accuracy, "f1": test_f1})
+    pd.DataFrame(results).round(4).to_csv(RESULTS_PATH, index=False)
+    print(f"Results saved to {RESULTS_PATH}")
 
 
 if __name__ == "__main__":

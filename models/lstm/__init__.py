@@ -1,1 +1,1 @@
-"""Siamese LSTM paraphrase detector."""
+"""LSTM paraphrase detector."""
