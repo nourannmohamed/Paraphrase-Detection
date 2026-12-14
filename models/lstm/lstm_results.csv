@@ -1,0 +1,7 @@
+split,epoch,train_loss,loss,accuracy,f1
+validation,1,0.5547,0.5008,0.7815,0.7248
+validation,2,0.3065,0.4337,0.8349,0.8143
+validation,3,0.1891,0.4316,0.8406,0.8287
+validation,4,0.1297,0.4895,0.836,0.824
+validation,5,0.0947,0.5781,0.8394,0.8315
+test,3,,0.4329,0.835,0.8239
