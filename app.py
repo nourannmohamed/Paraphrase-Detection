@@ -122,11 +122,44 @@ def main() -> None:
         if not sentence1.strip() or not sentence2.strip():
             st.warning("Please enter both sentences.")
         else:
-            for name, predictor in (("RNN", predict_rnn), ("HMM", predict_hmm)):
-                try:
-                    predictions[name] = predictor(sentence1, sentence2)
-                except Exception as exc:  # show a model-specific setup/loading issue
-                    errors[name] = str(exc)
+            st.subheader("Prediction progress")
+            progress = st.progress(0, text="Starting model checks (0 of 2 complete)")
+            predictors = (("RNN", predict_rnn), ("HMM", predict_hmm))
+
+            for index, (name, predictor) in enumerate(predictors):
+                progress.progress(
+                    index * 50,
+                    text=f"{name} is running ({index} of 2 checks complete)",
+                )
+                with st.status(
+                    f"{name}: loading checkpoint and predicting…",
+                    state="running",
+                    expanded=True,
+                ) as model_status:
+                    st.write("The model is processing the sentence pair.")
+                    try:
+                        predictions[name] = predictor(sentence1, sentence2)
+                        model_status.update(
+                            label=f"{name}: finished — {predictions[name]}",
+                            state="complete",
+                            expanded=False,
+                        )
+                    except Exception as exc:  # keep the other model running
+                        errors[name] = str(exc)
+                        model_status.update(
+                            label=f"{name}: could not complete",
+                            state="error",
+                            expanded=True,
+                        )
+                        st.error(str(exc))
+
+                completed = index + 1
+                message = (
+                    "Both model checks finished (2 of 2 complete)"
+                    if completed == 2
+                    else "RNN finished. HMM is starting (1 of 2 complete)"
+                )
+                progress.progress(completed * 50, text=message)
 
     st.divider()
     columns = st.columns(5)
