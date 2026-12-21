@@ -1,2 +1,15 @@
 # Fine-tuned BERT checkpoint (~440 MB, over GitHub's file size limit)
 models/bert/best_model/
+
+# Model checkpoints are kept locally and should not be committed.
+*.pt
+*.pth
+*.pkl
+*.joblib
+*.ckpt
+*.safetensors
+
+# Python bytecode and generated caches.
+__pycache__/
+*.py[cod]
+cache/

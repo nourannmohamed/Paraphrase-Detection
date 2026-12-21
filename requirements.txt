@@ -4,3 +4,4 @@ pandas
 torch
 transformers
 matplotlib
+streamlit>=1.30
