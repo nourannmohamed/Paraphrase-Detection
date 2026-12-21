@@ -1,0 +1,48 @@
+{
+  "experiment": "Shared-encoder RNN on official PAWS split",
+  "test_dataset": "PAWS official test CSV; full split, no deduplication",
+  "test_rows": 8000,
+  "label_meanings": {
+    "0": "Not Paraphrase",
+    "1": "Paraphrase"
+  },
+  "best_validation_epoch": 8,
+  "validation_threshold": -1.2300511598587036,
+  "threshold_source": "validation macro-F1; fixed before test evaluation",
+  "test_used_for_training_or_selection": false,
+  "metrics": {
+    "accuracy": 0.76675,
+    "macro_f1": 0.763706001639622,
+    "weighted_f1": 0.7668170484220348,
+    "balanced_accuracy": 0.7638625342610162,
+    "confusion_matrix": [
+      [
+        3521,
+        943
+      ],
+      [
+        923,
+        2613
+      ]
+    ],
+    "per_class": {
+      "Not Paraphrase (0)": {
+        "precision": 0.7923042304230423,
+        "recall": 0.7887544802867383,
+        "f1-score": 0.7905253704535249,
+        "support": 4464.0
+      },
+      "Paraphrase (1)": {
+        "precision": 0.734814398200225,
+        "recall": 0.7389705882352942,
+        "f1-score": 0.7368866328257191,
+        "support": 3536.0
+      }
+    }
+  },
+  "inference_seconds": 4.444182400009595,
+  "mean_inference_seconds_per_pair": 0.0005555228000011993,
+  "vocabulary_size": 34004,
+  "max_sequence_length": 31,
+  "checkpoint": "models/rnn/checkpoints/bidirectional64_cross_attention/best_model.pt"
+}

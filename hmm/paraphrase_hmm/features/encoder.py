@@ -15,6 +15,7 @@ from ..alignment import Alignment, align_phrases, align_tokens
 from ..config import (
     ALL_OBSERVATION_NAMES,
     FeatureConfig,
+    N_PAIR_ATTENTION_OBSERVATIONS,
     N_PAIR_ALIGNMENT_OBSERVATIONS,
     Observation,
     OBSERVATION_NAMES,
@@ -25,6 +26,7 @@ from .grammatical import predicate_role_changes, role_observation, token_roles, 
 from .lexical import lexical_observation
 from .semantic import semantic_observation_flags
 from .structural import phrase_reordering_observations, word_reordering_observations
+from .attention import soft_alignment_events
 from ..logging_utils import get_logger
 
 logger = get_logger("features")
@@ -92,18 +94,23 @@ class ObservationEncoder:
     ):
         self.config = config or FeatureConfig()
         self.parser = parser or SentenceParser(config=self.config)
-        if sequence_mode not in {"flat", "pair_events", "pair_alignment"}:
-            raise ValueError("sequence_mode must be 'flat', 'pair_events' or 'pair_alignment'")
+        if sequence_mode not in {"flat", "pair_events", "pair_alignment", "pair_attention"}:
+            raise ValueError(
+                "sequence_mode must be 'flat', 'pair_events', 'pair_alignment' or 'pair_attention'"
+            )
         self.sequence_mode = sequence_mode
         # Event 0 is reserved for signatures absent from the train-fitted map.
         self.event_vocabulary = dict(event_vocabulary or {})
+        self._symbol_names_cache: list[str] | None = None
         self.event_min_frequency = 2
         self.event_max_symbols = 512
         self._fitted_training_sequences: list[list[int]] | None = None
 
     @property
     def n_symbols(self) -> int:
-        if getattr(self, "sequence_mode", "flat") in {"pair_events", "pair_alignment"}:
+        if getattr(self, "sequence_mode", "flat") in {
+            "pair_events", "pair_alignment", "pair_attention"
+        }:
             if not getattr(self, "event_vocabulary", None):
                 raise RuntimeError("Fit the pair-event vocabulary on training text before encoding")
             return max(self.event_vocabulary.values(), default=0) + 1
@@ -111,11 +118,17 @@ class ObservationEncoder:
 
     @property
     def symbol_names(self) -> list[str]:
-        if getattr(self, "sequence_mode", "flat") not in {"pair_events", "pair_alignment"}:
+        if getattr(self, "sequence_mode", "flat") not in {
+            "pair_events", "pair_alignment", "pair_attention"
+        }:
             return [OBSERVATION_NAMES[index] for index in range(24)]
+        cached = getattr(self, "_symbol_names_cache", None)
+        if cached is not None:
+            return cached
         names = ["UNKNOWN_EVENT"] * self.n_symbols
         for signature, symbol_id in self.event_vocabulary.items():
             names[symbol_id] = "+".join(ALL_OBSERVATION_NAMES[index] for index in signature)
+        self._symbol_names_cache = names
         return names
 
     @property
@@ -128,7 +141,10 @@ class ObservationEncoder:
             ),
             "min_frequency": getattr(self, "event_min_frequency", 2),
             "max_symbols": getattr(self, "event_max_symbols", 512),
-            "schema_version": 2 if getattr(self, "sequence_mode", "flat") == "pair_alignment" else 1,
+            "schema_version": {
+                "pair_alignment": 2,
+                "pair_attention": 3,
+            }.get(getattr(self, "sequence_mode", "flat"), 1),
         }
         return hashlib.sha256(json.dumps(payload, sort_keys=True).encode()).hexdigest()[:16]
 
@@ -139,8 +155,16 @@ class ObservationEncoder:
         enabled_ids: Optional[set[int]] = None,
     ) -> tuple[list[tuple[int, ...]], list[dict], list[Alignment], list[dict], list[dict], list[dict]]:
         """Return one observation bundle per aligned token or unmatched token."""
-        enabled = set(range(N_PAIR_ALIGNMENT_OBSERVATIONS if self.sequence_mode == "pair_alignment" else 24)) if enabled_ids is None else set(enabled_ids)
-        alignments, unmatched1, unmatched2, _ = align_tokens(sentence1, sentence2, self.config)
+        pair_alignment_mode = self.sequence_mode in {"pair_alignment", "pair_attention"}
+        enabled_count = (
+            N_PAIR_ATTENTION_OBSERVATIONS
+            if self.sequence_mode == "pair_attention"
+            else N_PAIR_ALIGNMENT_OBSERVATIONS
+            if self.sequence_mode == "pair_alignment"
+            else 24
+        )
+        enabled = set(range(enabled_count)) if enabled_ids is None else set(enabled_ids)
+        alignments, unmatched1, unmatched2, similarities = align_tokens(sentence1, sentence2, self.config)
         phrase_alignments = align_phrases(sentence1, sentence2, alignments)
         reorder = word_reordering_observations(alignments)
         phrase_reordered = phrase_reordering_observations(phrase_alignments)
@@ -149,6 +173,11 @@ class ObservationEncoder:
         semantic_flags = semantic_observation_flags(sentence1, sentence2, alignments)
         if voice_changed(sentence1, sentence2):
             semantic_flags = [Observation.VOICE_CHANGED, *semantic_flags]
+        attention_events, attention_summary, attention_trace = (
+            soft_alignment_events(sentence1, sentence2, alignments, similarities=similarities)
+            if self.sequence_mode == "pair_attention"
+            else ({}, [], {})
+        )
 
         events: list[tuple[tuple[int, ...], dict]] = []
 
@@ -167,7 +196,7 @@ class ObservationEncoder:
             left, right = sentence1.tokens[alignment.index1], sentence2.tokens[alignment.index2]
             observations: list[Observation] = [lexical_observation(left, right, self.config)]
             observations.extend(reorder.get(order, []))
-            if self.sequence_mode == "pair_alignment":
+            if pair_alignment_mode:
                 observations.append(
                     PairAlignmentObservation.ALIGN_POS_PRESERVED
                     if left.pos == right.pos
@@ -230,20 +259,23 @@ class ObservationEncoder:
             if role:
                 observations.append(role)
             observations.extend(predicate_changes.get(alignment.index1, []))
+            attention = attention_events.get((alignment.index1, alignment.index2))
+            if attention is not None:
+                observations.extend(attention["observations"])
             if order == first_alignment_order:
                 if phrase_reordered:
                     observations.append(Observation.PHRASE_REORDERED)
                 observations.extend(semantic_flags)
-            append_event(
-                {
-                    "token1": alignment.token1,
-                    "token2": alignment.token2,
-                    "index1": alignment.index1,
-                    "index2": alignment.index2,
-                    "similarity": alignment.similarity,
-                },
-                observations,
-            )
+            entry = {
+                "token1": alignment.token1,
+                "token2": alignment.token2,
+                "index1": alignment.index1,
+                "index2": alignment.index2,
+                "similarity": alignment.similarity,
+                }
+            if attention is not None:
+                entry["attention"] = attention["trace"]
+            append_event(entry, observations)
 
         for token in unmatched1:
             append_event(
@@ -256,7 +288,7 @@ class ObservationEncoder:
                 [Observation.INSERTION],
             )
 
-        if self.sequence_mode == "pair_alignment":
+        if pair_alignment_mode:
             words1 = [token.norm for token in sentence1.content_tokens]
             words2 = [token.norm for token in sentence2.content_tokens]
             lemmas1 = [token.lemma for token in sentence1.content_tokens]
@@ -290,6 +322,25 @@ class ObservationEncoder:
                     {"token1": None, "token2": None, "summary_feature": name, "summary_value": value},
                     [_bucket_observation(value, low, middle, high)],
                 )
+            if self.sequence_mode == "pair_attention":
+                append_event(
+                    {
+                        "token1": None,
+                        "token2": None,
+                        "summary_feature": "attention_global_entropy",
+                        "summary_value": attention_trace["global_entropy"],
+                    },
+                    [attention_summary[0]],
+                )
+                append_event(
+                    {
+                        "token1": None,
+                        "token2": None,
+                        "summary_feature": "attention_mutual_best_rate",
+                        "summary_value": attention_trace["mutual_rate"],
+                    },
+                    [attention_summary[1]],
+                )
 
         # The pair-level semantic flags normally live on the first aligned
         # event. If nothing aligned, attach them to the first insertion or
@@ -301,7 +352,7 @@ class ObservationEncoder:
             entry["observations"] = [ALL_OBSERVATION_NAMES[index] for index in merged]
             events[0] = (merged, entry)
 
-        if self.sequence_mode == "pair_alignment":
+        if pair_alignment_mode:
             def alignment_order(item):
                 entry = item[1]
                 if "summary_feature" in entry:
@@ -348,8 +399,12 @@ class ObservationEncoder:
         Symbol 0 is an explicit unknown event. All other event IDs are
         assigned by training frequency, with a deterministic tie-break.
         """
-        if getattr(self, "sequence_mode", "flat") not in {"pair_events", "pair_alignment"}:
-            raise ValueError("Event vocabularies require sequence_mode='pair_events' or 'pair_alignment'")
+        if getattr(self, "sequence_mode", "flat") not in {
+            "pair_events", "pair_alignment", "pair_attention"
+        }:
+            raise ValueError(
+                "Event vocabularies require sequence_mode='pair_events', 'pair_alignment' or 'pair_attention'"
+            )
         if min_frequency < 1 or max_symbols < 1 or batch_size < 1:
             raise ValueError("min_frequency, max_symbols and batch_size must be positive")
 
@@ -392,6 +447,7 @@ class ObservationEncoder:
         candidates.sort(key=lambda signature: (-counts[signature], signature))
         kept = candidates[:max_symbols]
         self.event_vocabulary = {signature: index + 1 for index, signature in enumerate(kept)}
+        self._symbol_names_cache = None
         self.event_min_frequency = min_frequency
         self.event_max_symbols = max_symbols
         self._fitted_training_sequences = [
@@ -421,7 +477,9 @@ class ObservationEncoder:
         return self.encode(self.parser.parse(sentence1), self.parser.parse(sentence2), enabled_ids=enabled_ids)
 
     def encode(self, sentence1: ParsedSentence, sentence2: ParsedSentence, enabled_ids: Optional[set[int]] = None) -> EncodedPair:
-        if getattr(self, "sequence_mode", "flat") in {"pair_events", "pair_alignment"}:
+        if getattr(self, "sequence_mode", "flat") in {
+            "pair_events", "pair_alignment", "pair_attention"
+        }:
             if not getattr(self, "event_vocabulary", None):
                 raise RuntimeError("Fit the pair-event vocabulary on training text before encoding")
             signatures, trace, alignments, phrase_alignments, unmatched1, unmatched2 = self._collect_pair_events(sentence1, sentence2, enabled_ids)

@@ -30,7 +30,9 @@ def extract_sequences(data, encoder: ObservationEncoder, cache_dir: str | Path |
     cache_path = None
     if cache_dir is not None:
         resource_tag = f"{getattr(encoder.parser, 'model_name', 'unknown')}|vectors={getattr(encoder.parser, 'nlp', None) is not None and getattr(encoder.parser, 'model_name', '') == 'en_core_web_md'}|wordnet=v3-roles"
-        if getattr(encoder, "sequence_mode", "flat") in {"pair_events", "pair_alignment"}:
+        if getattr(encoder, "sequence_mode", "flat") in {
+            "pair_events", "pair_alignment", "pair_attention"
+        }:
             resource_tag += f"|encoder={encoder.cache_fingerprint}"
         cache_path = Path(cache_dir) / f"sequences_{sequence_cache_key(data, encoder.config, enabled_ids, resource_tag)}.json"
         cache_path.parent.mkdir(parents=True, exist_ok=True)

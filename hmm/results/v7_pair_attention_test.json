@@ -1,0 +1,76 @@
+{
+  "experiment": "Final PAWS test evaluation of pair-attention HMM",
+  "model": "models/v7_pair_attention_hmm_candidate.pkl",
+  "test_dataset": "google-research-datasets/paws/labeled_final/test",
+  "test_rows": 8000,
+  "label_meanings": {
+    "0": "Not Paraphrase",
+    "1": "Paraphrase"
+  },
+  "classification_threshold": 0.18644324586696825,
+  "threshold_source": "PAWS validation; fixed before test evaluation",
+  "test_used_for_training_tuning_or_selection": false,
+  "metrics": {
+    "accuracy": 0.81175,
+    "precision": 0.8088861838101035,
+    "recall": 0.7516968325791855,
+    "f1": 0.7792436235708003,
+    "macro_f1": 0.8075777934807586,
+    "weighted_f1": 0.8108645571903138,
+    "balanced_accuracy": 0.805507914497478,
+    "roc_auc": 0.8818393426953081,
+    "confusion_matrix": [
+      [
+        3836,
+        628
+      ],
+      [
+        878,
+        2658
+      ]
+    ],
+    "classification_report": {
+      "0": {
+        "precision": 0.8137462876537972,
+        "recall": 0.8593189964157706,
+        "f1-score": 0.8359119633907169,
+        "support": 4464.0
+      },
+      "1": {
+        "precision": 0.8088861838101035,
+        "recall": 0.7516968325791855,
+        "f1-score": 0.7792436235708003,
+        "support": 3536.0
+      },
+      "accuracy": 0.81175,
+      "macro avg": {
+        "precision": 0.8113162357319503,
+        "recall": 0.805507914497478,
+        "f1-score": 0.8075777934807586,
+        "support": 8000.0
+      },
+      "weighted avg": {
+        "precision": 0.8115981217548845,
+        "recall": 0.81175,
+        "f1-score": 0.8108645571903138,
+        "support": 8000.0
+      }
+    },
+    "per_class_metrics": {
+      "Not Paraphrase (0)": {
+        "precision": 0.8137462876537972,
+        "recall": 0.8593189964157706,
+        "f1-score": 0.8359119633907169,
+        "support": 4464.0
+      },
+      "Paraphrase (1)": {
+        "precision": 0.8088861838101035,
+        "recall": 0.7516968325791855,
+        "f1-score": 0.7792436235708003,
+        "support": 3536.0
+      }
+    },
+    "inference_time_seconds": 2.987625800014939,
+    "mean_inference_time_seconds": 0.0003734532250018674
+  }
+}

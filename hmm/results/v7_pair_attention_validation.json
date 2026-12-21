@@ -1,0 +1,213 @@
+{
+  "experiment": "Soft cross-sentence attention events with categorical class HMMs",
+  "attention_is_learned": false,
+  "attention_description": "Deterministic bidirectional softmax over train-independent token similarities; attention summaries are bucketed into categorical events consumed by the HMM.",
+  "attention_temperature": 0.15,
+  "datasets": {
+    "train": "google-research-datasets/paws/labeled_final/train",
+    "validation": "google-research-datasets/paws/labeled_final/validation",
+    "test_loaded_or_used": false
+  },
+  "label_meanings": {
+    "0": "Not Paraphrase",
+    "1": "Paraphrase"
+  },
+  "training_rows": 49401,
+  "training_label_counts": {
+    "0": 27572,
+    "1": 21829
+  },
+  "validation_rows": 8000,
+  "encoder": {
+    "sequence_mode": "pair_attention",
+    "vocabulary_fit_on": "training sentence pairs only",
+    "vocabulary_summary": {
+      "distinct_training_events": 18600,
+      "retained_events": 1024,
+      "unknown_event_id": 0,
+      "alphabet_size": 1025,
+      "min_frequency": 2,
+      "max_symbols": 1024
+    },
+    "max_symbols": 1024,
+    "attention_events": [
+      "per-alignment peak attention strength",
+      "per-alignment normalized attention entropy",
+      "mutual best-match indicator",
+      "attention mass on same-POS tokens",
+      "expected relative-position shift",
+      "attention-weighted token similarity",
+      "pair-level mean entropy and mutual-best rate"
+    ],
+    "retained_pair_alignment_events": true
+  },
+  "hmm_config": {
+    "n_states": 5,
+    "n_iter": 100,
+    "seed": 42,
+    "discriminative_epochs": 3,
+    "class_balanced_loss": false
+  },
+  "baseline_v6": {
+    "model": "models/v6_pair_alignment_hmm_candidate.pkl",
+    "threshold": 0.013637603907341145,
+    "validation_metrics": {
+      "accuracy": 0.769125,
+      "precision": 0.7363128491620111,
+      "recall": 0.744843176038429,
+      "f1": 0.7405534485180503,
+      "macro_f1": 0.7662906866506477,
+      "weighted_f1": 0.7692569033454295,
+      "balanced_accuracy": 0.7666157148965962,
+      "roc_auc": 0.837753101682669,
+      "confusion_matrix": [
+        [
+          3517,
+          944
+        ],
+        [
+          903,
+          2636
+        ]
+      ],
+      "classification_report": {
+        "0": {
+          "precision": 0.7957013574660633,
+          "recall": 0.7883882537547635,
+          "f1-score": 0.7920279247832451,
+          "support": 4461.0
+        },
+        "1": {
+          "precision": 0.7363128491620111,
+          "recall": 0.744843176038429,
+          "f1-score": 0.7405534485180503,
+          "support": 3539.0
+        },
+        "accuracy": 0.769125,
+        "macro avg": {
+          "precision": 0.7660071033140372,
+          "recall": 0.7666157148965962,
+          "f1-score": 0.7662906866506477,
+          "support": 8000.0
+        },
+        "weighted avg": {
+          "precision": 0.7694293661050582,
+          "recall": 0.769125,
+          "f1-score": 0.7692569033454295,
+          "support": 8000.0
+        }
+      },
+      "per_class_metrics": {
+        "Not Paraphrase (0)": {
+          "precision": 0.7957013574660633,
+          "recall": 0.7883882537547635,
+          "f1-score": 0.7920279247832451,
+          "support": 4461.0
+        },
+        "Paraphrase (1)": {
+          "precision": 0.7363128491620111,
+          "recall": 0.744843176038429,
+          "f1-score": 0.7405534485180503,
+          "support": 3539.0
+        }
+      },
+      "inference_time_seconds": 5.946092199999839,
+      "mean_inference_time_seconds": 0.0007432615249999798
+    }
+  },
+  "pair_attention": {
+    "model": "models/v7_pair_attention_hmm_candidate.pkl",
+    "threshold_selection": {
+      "threshold": 0.18644324586696825,
+      "objective": "macro_f1",
+      "validation_score": 0.8117894832283543,
+      "positive_predictions": 3396,
+      "validation_examples": 8000
+    },
+    "validation_metrics": {
+      "accuracy": 0.815125,
+      "precision": 0.8032979976442874,
+      "recall": 0.7708392201186776,
+      "f1": 0.7867339581831291,
+      "macro_f1": 0.8117894832283543,
+      "weighted_f1": 0.8146771324898165,
+      "balanced_accuracy": 0.8105485049259606,
+      "roc_auc": 0.883711737637149,
+      "confusion_matrix": [
+        [
+          3793,
+          668
+        ],
+        [
+          811,
+          2728
+        ]
+      ],
+      "classification_report": {
+        "0": {
+          "precision": 0.8238488271068636,
+          "recall": 0.8502577897332436,
+          "f1-score": 0.8368450082735797,
+          "support": 4461.0
+        },
+        "1": {
+          "precision": 0.8032979976442874,
+          "recall": 0.7708392201186776,
+          "f1-score": 0.7867339581831291,
+          "support": 3539.0
+        },
+        "accuracy": 0.815125,
+        "macro avg": {
+          "precision": 0.8135734123755756,
+          "recall": 0.8105485049259606,
+          "f1-score": 0.8117894832283543,
+          "support": 8000.0
+        },
+        "weighted avg": {
+          "precision": 0.8147576539233564,
+          "recall": 0.815125,
+          "f1-score": 0.8146771324898165,
+          "support": 8000.0
+        }
+      },
+      "per_class_metrics": {
+        "Not Paraphrase (0)": {
+          "precision": 0.8238488271068636,
+          "recall": 0.8502577897332436,
+          "f1-score": 0.8368450082735797,
+          "support": 4461.0
+        },
+        "Paraphrase (1)": {
+          "precision": 0.8032979976442874,
+          "recall": 0.7708392201186776,
+          "f1-score": 0.7867339581831291,
+          "support": 3539.0
+        }
+      },
+      "inference_time_seconds": 3.0618266999954358,
+      "mean_inference_time_seconds": 0.0003827283374994295
+    },
+    "training_history": [
+      {
+        "epoch": 1,
+        "mean_objective": 0.6847645569802276,
+        "training_accuracy": 0.7852270196959575,
+        "duration_seconds": 19.67276030004723
+      },
+      {
+        "epoch": 2,
+        "mean_objective": 0.4239738850272046,
+        "training_accuracy": 0.8290925284913261,
+        "duration_seconds": 16.436679199978244
+      },
+      {
+        "epoch": 3,
+        "mean_objective": 0.4049464539102146,
+        "training_accuracy": 0.8312989615594826,
+        "duration_seconds": 15.436935000005178
+      }
+    ]
+  },
+  "improved_macro_f1_without_lower_minimum_class_f1": true,
+  "test_set_touched": false
+}
