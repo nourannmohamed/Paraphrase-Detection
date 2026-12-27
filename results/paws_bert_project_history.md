@@ -330,18 +330,19 @@ Test accuracy (0.9164) is 1.2 points below the selected validation accuracy (0.9
 | Model | Test split | Test accuracy | Test F1 (Paraphrase) | Test macro-F1 | Source |
 |---|---|---:|---:|---:|---|
 | **BERT (`bert-base-uncased`, fine-tuned)** | cleaned, 7,982 pairs | **0.9164** | **0.9100** | **0.9160** | `models/bert/bert_test_metrics.json` |
+| BiLSTM + ESIM-style cross-attention (GloVe) | cleaned, 7,982 pairs | 0.8350 | 0.8239 | 0.8343 | `models/lstm/lstm_results.csv` |
 | GRU + ESIM-style cross-attention | cleaned, 7,982 pairs | 0.8161 | 0.8005 | – | `models/gru/gru_results.csv` |
 | V7 pair-attention HMM | official, 8,000 pairs | 0.8118 | 0.7792 | 0.8076 | `results/rnn_hmm_official_test_metrics.md` |
 | BiRNN + cross-attention (vanilla RNN) | official, 8,000 pairs | 0.7668 | 0.7369 | 0.7637 | `results/rnn_hmm_official_test_metrics.md` |
-| LSTM (current `models/lstm` result) | cleaned, 7,982 pairs | 0.5601 | 0.5990 | – | `models/lstm/results/test_metrics.json` |
 
 **Comparison notes**
 
 - **BERT is the best model on every metric.** Compared with the strongest non-Transformer models it gains:
-  - **+10.0 accuracy points and +11.0 F1 points** over the GRU, measured on the same 7,982-pair test split;
+  - **+8.1 accuracy points and +8.6 F1 points** over the LSTM, the next best model, measured on the same 7,982-pair test split;
+  - **+10.0 accuracy points and +11.0 F1 points** over the GRU, on the same split;
   - **+10.5 accuracy points and +10.8 macro-F1 points** over the V7 HMM.
-- **Split difference.** BERT, the GRU and the LSTM were tested on the **cleaned** split, where `clean_dataset.py` removed duplicate pairs (7,982 pairs). The HMM and RNN reports use the **official** 8,000-pair split. The 18-pair difference (0.2%) cannot explain a 10-point gap, but for a strictly identical comparison all models should be scored on the same file.
-- **Confusion matrices, test split for each.** GRU: not recorded in `gru_results.csv`. V7 HMM: `[[3836, 628], [878, 2658]]`, 1,506 errors. BERT: `[[3942, 517], [150, 3373]]`, 667 errors. BERT makes fewer than half as many errors as the HMM. It especially cuts false negatives (878 → 150), meaning it misses far fewer true paraphrases.
+- **Split difference.** BERT, the GRU and the LSTM were tested on the **cleaned** split, where `clean_dataset.py` removed duplicate pairs (7,982 pairs). The HMM and RNN reports use the **official** 8,000-pair split. The 18-pair difference (0.2%) cannot explain an 8-point gap, but for a strictly identical comparison all models should be scored on the same file.
+- **Confusion matrices, test split for each.** GRU: not recorded in `gru_results.csv`. LSTM: `[[3584, 875], [442, 3081]]`, 1,317 errors. V7 HMM: `[[3836, 628], [878, 2658]]`, 1,506 errors. BERT: `[[3942, 517], [150, 3373]]`, 667 errors. BERT makes fewer than half as many errors as the HMM. It especially cuts false negatives (878 → 150), meaning it misses far fewer true paraphrases.
 - **Cost.** BERT has about 110M parameters, needs a GPU in practice, and took about 51 minutes to train on a T4. The recurrent and HMM models are far smaller and can run on a CPU. The accuracy gain comes with a much larger model.
 
 ## 11. Why BERT works so much better on PAWS
@@ -389,7 +390,7 @@ Expected run time is about 50 minutes on a T4 for 4 epochs. Results can vary sli
 ## 14. Main takeaways
 
 1. A fine-tuned **`bert-base-uncased` cross-encoder is the best PAWS model in the project**: **0.9164 accuracy, 0.9100 F1, 0.9160 macro-F1** on the test split.
-2. It beats the best GRU (0.8161) and the best HMM (0.8118) by about **10 accuracy points**, and it makes fewer than half as many errors as the HMM.
+2. It beats the LSTM (0.8350) by about **8 accuracy points**, and the best GRU (0.8161) and HMM (0.8118) by about **10**. It makes fewer than half as many errors as the HMM.
 3. The gain comes from **joint self-attention over both sentences** combined with **pretrained language knowledge**. Earlier models moved toward this through cross-attention and pair-alignment features; BERT applies it fully.
 4. The few remaining errors are mostly **false positives** (517 vs 150): word-scrambled non-paraphrases that look like paraphrases.
 5. The main cost is size and compute: **about 110M parameters, about 51 minutes on a T4 GPU**, and a 440 MB checkpoint that is kept out of Git.
