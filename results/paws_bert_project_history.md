@@ -17,7 +17,7 @@ Code and result files are in [`models/bert/`](../models/bert/).
 | Test confusion matrix `[[TN, FP], [FN, TP]]` | `[[3942, 517], [150, 3373]]` |
 | Training time | 3,040.9 s (about 51 minutes) on one Tesla T4 GPU (Kaggle) |
 
-BERT is the strongest PAWS model in the project. It is about 10 accuracy points above the GRU with cross-attention (0.8161) and the V7 pair-attention HMM (0.8118). See [Section 10](#10-comparison-with-the-other-project-models) for the full comparison and its caveats.
+BERT is the strongest PAWS model in the project. It is about 8 accuracy points above the LSTM with cross-attention (0.8350) and about 10 above the GRU with cross-attention (0.8161) and the V7 pair-attention HMM (0.8118). See [Section 10](#10-comparison-with-the-other-project-models) for the full comparison and its caveats.
 
 ## 2. Motivation: why a Transformer for PAWS
 
