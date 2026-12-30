@@ -23,6 +23,9 @@ RNN_CHECKPOINT = (
     / "best_model.pt"
 )
 HMM_CHECKPOINT = HMM_ROOT / "models" / "v7_pair_attention_hmm_candidate.pkl"
+# Fine-tuned bert-base-uncased folder (config.json, model.safetensors, tokenizer files).
+BERT_CHECKPOINT = PROJECT_ROOT / "models" / "bert" / "best_model"
+BERT_MAX_LENGTH = 128  # same limit as training (models/bert/train_bert.py)
 
 if str(HMM_ROOT) not in sys.path:
     sys.path.insert(0, str(HMM_ROOT))
@@ -66,6 +69,35 @@ def load_hmm():
     if not HMM_CHECKPOINT.exists():
         raise FileNotFoundError(f"HMM checkpoint not found: {HMM_CHECKPOINT}")
     return HMMParaphraseClassifier.load(HMM_CHECKPOINT)
+
+
+@st.cache_resource(show_spinner="Loading the BERT checkpoint...")
+def load_bert():
+    if not (BERT_CHECKPOINT / "model.safetensors").exists():
+        raise FileNotFoundError(f"BERT checkpoint not found: {BERT_CHECKPOINT}")
+    # Imported here so the other models still work if transformers is not installed.
+    from transformers import AutoModelForSequenceClassification, AutoTokenizer
+
+    tokenizer = AutoTokenizer.from_pretrained(BERT_CHECKPOINT)
+    model = AutoModelForSequenceClassification.from_pretrained(BERT_CHECKPOINT)
+    model.eval()
+    return model, tokenizer
+
+
+def predict_bert(sentence1: str, sentence2: str) -> str:
+    model, tokenizer = load_bert()
+    # Same input as training: [CLS] sentence1 [SEP] sentence2 [SEP].
+    inputs = tokenizer(
+        sentence1.strip(),
+        sentence2.strip(),
+        truncation=True,
+        max_length=BERT_MAX_LENGTH,
+        return_tensors="pt",
+    )
+    with torch.inference_mode():
+        logits = model(**inputs).logits
+    # Argmax, as in training and testing: label 1 = Paraphrase.
+    return "Paraphrase" if int(logits.argmax(dim=1).item()) == 1 else "Not Paraphrase"
 
 
 def predict_rnn(sentence1: str, sentence2: str) -> str:
@@ -123,13 +155,18 @@ def main() -> None:
             st.warning("Please enter both sentences.")
         else:
             st.subheader("Prediction progress")
-            progress = st.progress(0, text="Starting model checks (0 of 2 complete)")
-            predictors = (("RNN", predict_rnn), ("HMM", predict_hmm))
+            predictors = (
+                ("RNN", predict_rnn),
+                ("HMM", predict_hmm),
+                ("Transformer", predict_bert),
+            )
+            total = len(predictors)
+            progress = st.progress(0, text=f"Starting model checks (0 of {total} complete)")
 
             for index, (name, predictor) in enumerate(predictors):
                 progress.progress(
-                    index * 50,
-                    text=f"{name} is running ({index} of 2 checks complete)",
+                    index * 100 // total,
+                    text=f"{name} is running ({index} of {total} checks complete)",
                 )
                 with st.status(
                     f"{name}: loading checkpoint and predicting…",
@@ -155,11 +192,12 @@ def main() -> None:
 
                 completed = index + 1
                 message = (
-                    "Both model checks finished (2 of 2 complete)"
-                    if completed == 2
-                    else "RNN finished. HMM is starting (1 of 2 complete)"
+                    f"All model checks finished ({total} of {total} complete)"
+                    if completed == total
+                    else f"{name} finished. {predictors[completed][0]} is starting "
+                    f"({completed} of {total} complete)"
                 )
-                progress.progress(completed * 50, text=message)
+                progress.progress(completed * 100 // total, text=message)
 
     st.divider()
     columns = st.columns(5)
@@ -171,11 +209,12 @@ def main() -> None:
                     name,
                     predictions.get(name),
                     errors.get(name),
-                    placeholder=name in {"LSTM", "GRU", "Transformer"},
+                    placeholder=name in {"LSTM", "GRU"},
                 )
 
     st.caption(
-        "RNN and HMM use their saved PAWS checkpoints. LSTM, GRU, and Transformer are placeholders."
+        "RNN, HMM, and Transformer (fine-tuned BERT) use their saved PAWS checkpoints. "
+        "LSTM and GRU are placeholders."
     )
     st.caption("PROJECT DONE BY NOURAN,REETAJ AND ADHAM")
 
