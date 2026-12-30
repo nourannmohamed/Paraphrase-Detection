@@ -2,12 +2,14 @@
 
 from __future__ import annotations
 
+import json
 import sys
 from pathlib import Path
 
 import streamlit as st
 import torch
 
+from models.gru.gru_model import GRUParaphraseModel
 from models.rnn.data import load_vocabulary, tokenize
 from models.rnn.rnn_model import RNNClassifier
 
@@ -23,6 +25,9 @@ RNN_CHECKPOINT = (
     / "best_model.pt"
 )
 HMM_CHECKPOINT = HMM_ROOT / "models" / "v7_pair_attention_hmm_candidate.pkl"
+# The GRU uses the vocabulary it was trained with (dataset/processed/tokenized), not the RNN's.
+GRU_CHECKPOINT = PROJECT_ROOT / "models" / "gru" / "gru_model.pt"
+GRU_TOKENIZED_DIR = PROJECT_ROOT / "dataset" / "processed" / "tokenized"
 # Fine-tuned bert-base-uncased folder (config.json, model.safetensors, tokenizer files).
 BERT_CHECKPOINT = PROJECT_ROOT / "models" / "bert" / "best_model"
 BERT_MAX_LENGTH = 128  # same limit as training (models/bert/train_bert.py)
@@ -62,6 +67,34 @@ def load_rnn():
     model.eval()
     vocabulary, metadata = load_vocabulary()
     return model, vocabulary, metadata, float(threshold_info["threshold"])
+
+
+@st.cache_resource(show_spinner="Loading the GRU checkpoint...")
+def load_gru():
+    if not GRU_CHECKPOINT.exists():
+        raise FileNotFoundError(f"GRU checkpoint not found: {GRU_CHECKPOINT}")
+    with (GRU_TOKENIZED_DIR / "vocabulary.json").open(encoding="utf-8") as file:
+        vocabulary = json.load(file)
+    with (GRU_TOKENIZED_DIR / "metadata.json").open(encoding="utf-8") as file:
+        metadata = json.load(file)
+
+    # Same sizes as training (the defaults in GRUParaphraseModel).
+    model = GRUParaphraseModel(vocab_size=len(vocabulary), pad_id=vocabulary["PAD"])
+    state_dict = torch.load(GRU_CHECKPOINT, map_location="cpu", weights_only=True)
+    model.load_state_dict(state_dict)
+    model.eval()
+    return model, vocabulary, int(metadata["max_sequence_length"])
+
+
+def predict_gru(sentence1: str, sentence2: str) -> str:
+    model, vocabulary, max_length = load_gru()
+    # The GRU finds each sentence's length from the padding, so the lengths are not needed.
+    ids1, _ = encode_sentence(sentence1, vocabulary, max_length)
+    ids2, _ = encode_sentence(sentence2, vocabulary, max_length)
+    with torch.inference_mode():
+        logit = model(ids1, ids2)
+    # Same rule as training and testing: sigmoid(logit) >= 0.5 means paraphrase.
+    return "Paraphrase" if torch.sigmoid(logit).item() >= 0.5 else "Not Paraphrase"
 
 
 @st.cache_resource(show_spinner="Loading the HMM checkpoint...")
@@ -162,6 +195,7 @@ def main() -> None:
             predictors = (
                 ("RNN", predict_rnn),
                 ("HMM", predict_hmm),
+                ("GRU", predict_gru),
                 ("BERT", predict_bert),
             )
             total = len(predictors)
@@ -213,12 +247,12 @@ def main() -> None:
                     name,
                     predictions.get(name),
                     errors.get(name),
-                    placeholder=name in {"LSTM", "GRU"},
+                    placeholder=name == "LSTM",
                 )
 
     st.caption(
-        "RNN, HMM, and BERT (fine-tuned Transformer) use their saved PAWS checkpoints. "
-        "LSTM and GRU are placeholders."
+        "RNN, HMM, GRU, and BERT (fine-tuned Transformer) use their saved PAWS checkpoints. "
+        "LSTM is a placeholder."
     )
     st.caption("PROJECT DONE BY NOURAN,REETAJ AND ADHAM")
 
