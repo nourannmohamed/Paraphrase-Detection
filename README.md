@@ -1,6 +1,6 @@
 # PAWS Paraphrase Checker
 
-The Streamlit app compares two sentences with the saved vanilla RNN, pair-attention HMM, and fine-tuned BERT (Transformer). It displays each model's prediction as **Paraphrase** or **Not Paraphrase**. LSTM and GRU are shown as placeholders.
+The Streamlit app compares two sentences with the saved vanilla RNN, pair-attention HMM, and fine-tuned BERT (Transformer, shown as "BERT"). It displays each model's prediction as **Paraphrase** or **Not Paraphrase**. LSTM and GRU are shown as placeholders.
 
 ## Run the app
 

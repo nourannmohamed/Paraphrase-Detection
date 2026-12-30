@@ -124,7 +124,11 @@ def show_result(
 ) -> None:
     st.subheader(title)
     if prediction is not None:
-        st.markdown(f"### {prediction}")
+        # A coloured box, like the warning/placeholder boxes in the other cards.
+        if prediction == "Paraphrase":
+            st.success(f"**{prediction}**")
+        else:
+            st.error(f"**{prediction}**")
     elif error:
         st.warning(error)
     elif placeholder:
@@ -158,7 +162,7 @@ def main() -> None:
             predictors = (
                 ("RNN", predict_rnn),
                 ("HMM", predict_hmm),
-                ("Transformer", predict_bert),
+                ("BERT", predict_bert),
             )
             total = len(predictors)
             progress = st.progress(0, text=f"Starting model checks (0 of {total} complete)")
@@ -201,7 +205,7 @@ def main() -> None:
 
     st.divider()
     columns = st.columns(5)
-    model_names = ("RNN", "HMM", "LSTM", "GRU", "Transformer")
+    model_names = ("RNN", "HMM", "LSTM", "GRU", "BERT")
     for column, name in zip(columns, model_names):
         with column:
             with st.container(border=True):
@@ -213,7 +217,7 @@ def main() -> None:
                 )
 
     st.caption(
-        "RNN, HMM, and Transformer (fine-tuned BERT) use their saved PAWS checkpoints. "
+        "RNN, HMM, and BERT (fine-tuned Transformer) use their saved PAWS checkpoints. "
         "LSTM and GRU are placeholders."
     )
     st.caption("PROJECT DONE BY NOURAN,REETAJ AND ADHAM")
